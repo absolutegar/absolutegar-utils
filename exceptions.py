@@ -1,26 +1,20 @@
 class AbsolutegarError(Exception):
-    """Base exception for absolutegar-utils."""
+    """Base exception for the absolutegar-utils library."""
 
-class DataProcessingError(AbsolutegarError):
-    """Raised when data operations fail."""
+class CryptoOperationError(AbsolutegarError):
+    """Raised when cryptographic operations fail."""
+
+class ConfigurationError(AbsolutegarError):
+    """Raised when environment or settings are invalid."""
+
+class NetworkTimeoutError(AbsolutegarError):
+    """Raised when remote calls exceed threshold."""
 
 class ValidationError(AbsolutegarError):
     """Raised when input validation fails."""
 
-class OptimizationError(AbsolutegarError):
-    """Raised when performance tuning fails."""
+class SignatureMismatchError(CryptoOperationError):
+    """Raised when verification of signatures fails."""
 
-class RateLimitError(AbsolutegarError):
-    """Raised when throughput limits are exceeded."""
-
-class MemoryExceededError(AbsolutegarError):
-    """Raised when memory constraints are breached."""
-
-__all__ = [
-    'AbsolutegarError',
-    'DataProcessingError',
-    'ValidationError',
-    'OptimizationError',
-    'RateLimitError',
-    'MemoryExceededError'
-]
+class KeyFormatError(CryptoOperationError):
+    """Raised when key parsing fails."""
