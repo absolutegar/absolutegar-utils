@@ -1,20 +1,21 @@
-class AbsolutegarError(Exception):
-    """Base exception for the absolutegar-utils library."""
+class CryptoError(Exception):
+    """Base exception for absolutegar-utils."""
 
-class CryptoOperationError(AbsolutegarError):
-    """Raised when cryptographic operations fail."""
 
-class ConfigurationError(AbsolutegarError):
-    """Raised when environment or settings are invalid."""
+class DataFormatError(CryptoError):
+    """Raised when input data schema is invalid."""
 
-class NetworkTimeoutError(AbsolutegarError):
-    """Raised when remote calls exceed threshold."""
 
-class ValidationError(AbsolutegarError):
-    """Raised when input validation fails."""
+class ConnectionTimeoutError(CryptoError):
+    """Raised when exchange API request expires."""
 
-class SignatureMismatchError(CryptoOperationError):
-    """Raised when verification of signatures fails."""
 
-class KeyFormatError(CryptoOperationError):
-    """Raised when key parsing fails."""
+class ValidationError(CryptoError):
+    """Raised when cryptographic signature validation fails."""
+
+
+def handle_crypto_exception(exc: Exception) -> None:
+    """Standardized exception propagation for crypto operations."""
+    if isinstance(exc, CryptoError):
+        raise exc
+    raise CryptoError(f"Unhandled system error: {str(exc)}") from exc
