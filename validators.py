@@ -1,28 +1,26 @@
-import re
-from typing import Optional
+from functools import lru_cache
+import hashlib
 
-ADDRESS_PATTERN = re.compile(r'^0x[a-fA-F0-9]{40}$')
+@lru_cache(maxsize=1024)
+def validate_address_checksum(address: str) -> bool:
+    if not address.startswith('0x') or len(address) != 42:
+        return False
+    
+    address_clean = address[2:].lower()
+    hash_hex = hashlib.sha3_256(address_clean.encode()).hexdigest()
+    
+    for i in range(40):
+        char = address[i + 2]
+        if int(hash_hex[i], 16) >= 8:
+            if char.upper() != char:
+                return False
+        else:
+            if char.lower() != char:
+                return False
+    return True
 
-class CryptoValidator:
-    @staticmethod
-    def is_valid_address(address: str) -> bool:
-        return bool(ADDRESS_PATTERN.match(address))
+def batch_validate_addresses(addresses: list[str]) -> list[bool]:
+    return [validate_address_checksum(addr) for addr in addresses]
 
-    @staticmethod
-    def sanitize_symbol(symbol: str) -> str:
-        return re.sub(r'[^A-Z0-9]', '', symbol.upper())
-
-    @staticmethod
-    def validate_amount(amount: float) -> bool:
-        return isinstance(amount, (int, float)) and amount >= 0
-
-    @classmethod
-    def validate_tx_payload(cls, data: dict) -> bool:
-        required = ['from', 'to', 'amount']
-        if not all(k in data for k in required):
-            return False
-        return (
-            cls.is_valid_address(data['from'])
-            and cls.is_valid_address(data['to'])
-            and cls.validate_amount(data['amount'])
-        )
+def clear_validation_cache() -> None:
+    validate_address_checksum.cache_clear()
