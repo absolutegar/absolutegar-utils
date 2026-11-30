@@ -1,21 +1,19 @@
-import hashlib
-import hmac
-from decimal import Decimal
-from typing import Any, Dict
+import time
+import functools
+from typing import Callable, Any, Type
 
-def generate_signature(api_secret: str, message: str) -> str:
-    return hmac.new(
-        api_secret.encode('utf-8'),
-        message.encode('utf-8'),
-        hashlib.sha256
-    ).hexdigest()
-
-def format_amount(amount: Any, precision: int = 8) -> Decimal:
-    return Decimal(str(amount)).quantize(Decimal(f'1.{"0" * precision}'))
-
-def validate_order_payload(payload: Dict[str, Any]) -> bool:
-    required = {'symbol', 'side', 'type', 'quantity'}
-    return all(key in payload for key in required)
-
-def calculate_fee(amount: Decimal, fee_rate: Decimal) -> Decimal:
-    return (amount * fee_rate).quantize(Decimal('1.00000000'))
+def retry(exceptions: tuple[Type[Exception], ...], tries: int = 3, delay: float = 1.0, backoff: float = 2.0):
+    def decorator(func: Callable):
+        @functools.wraps(func)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            mtries, mdelay = tries, delay
+            while mtries > 1:
+                try:
+                    return func(*args, **kwargs)
+                except exceptions:
+                    time.sleep(mdelay)
+                    mtries -= 1
+                    mdelay *= backoff
+            return func(*args, **kwargs)
+        return wrapper
+    return decorator
