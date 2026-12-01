@@ -1,53 +1,29 @@
-import re
-from typing import Any, Dict, List
+import logging
+from typing import Any, Dict
 
+class DataProcessor:
+    def __init__(self, schema: Dict[str, type]) -> None:
+        self.schema = schema
 
-class InvalidTransactionError(Exception):
-    pass
+    def validate(self, data: Any) -> bool:
+        if not isinstance(data, dict):
+            return False
+        return all(k in data and isinstance(data[k], v) for k, v in self.schema.items())
 
-
-class TransactionProcessor:
-    HEX_ADDRESS_REGEX = re.compile(r"^0x[a-fA-F0-9]{40}$")
-    SUPPORTED_ASSETS = {"BTC", "ETH", "USDT", "SOL"}
-
-    def __init__(self, default_asset: str = "ETH") -> None:
-        self.default_asset = default_asset
-
-    def validate_payload(self, tx: Dict[str, Any]) -> Dict[str, Any]:
-        if not isinstance(tx, dict):
-            raise InvalidTransactionError("Transaction payload must be a dictionary")
-
-        recipient = tx.get("recipient")
-        if not recipient or not isinstance(recipient, str):
-            raise InvalidTransactionError("Missing or invalid recipient address")
-
-        if not self.HEX_ADDRESS_REGEX.match(recipient):
-            raise InvalidTransactionError(f"Invalid EVM address format: {recipient}")
-
-        amount = tx.get("amount")
-        if not isinstance(amount, (int, float)) or amount <= 0:
-            raise InvalidTransactionError("Amount must be a positive number")
-
-        asset = str(tx.get("asset", self.default_asset)).upper()
-        if asset not in self.SUPPORTED_ASSETS:
-            raise InvalidTransactionError(f"Unsupported crypto asset: {asset}")
-
-        return {
-            "recipient": recipient,
-            "amount": float(amount),
-            "asset": asset,
-            "nonce": int(tx.get("nonce", 0)),
-        }
-
-    def process_batch(self, batch: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        processed_transactions: List[Dict[str, Any]] = []
-        for item in batch:
+    def run(self, input_stream: Any) -> None:
+        for item in input_stream:
             try:
-                validated_tx = self.validate_payload(item)
-                validated_tx["status"] = "validated"
-                processed_transactions.append(validated_tx)
-            except InvalidTransactionError as err:
-                processed_transactions.append(
-                    {"raw": item, "status": "rejected", "error": str(err)}
-                )
-        return processed_transactions
+                if not self.validate(item):
+                    logging.warning(f"invalid schema format: {item}")
+                    continue
+                self.process(item)
+            except Exception as e:
+                logging.error(f"processing error: {e}")
+
+    def process(self, data: Dict[str, Any]) -> None:
+        pass
+
+if __name__ == "__main__":
+    schema = {"amount": float, "currency": str}
+    processor = DataProcessor(schema)
+    processor.run([{"amount": 10.5, "currency": "BTC"}, {"amount": "invalid"}])
