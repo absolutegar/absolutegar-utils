@@ -1,32 +1,32 @@
-import hashlib
-from functools import lru_cache
-from typing import List, Sequence
+import logging
 
+class ValidationError(Exception):
+    pass
 
-class FastBatchHasher:
-    __slots__ = ("_cache_size",)
+def validate_payload(data: dict) -> bool:
+    if not isinstance(data, dict):
+        return False
+    if 'address' not in data or not isinstance(data['address'], str):
+        return False
+    if 'amount' not in data or not isinstance(data['amount'], (int, float)):
+        return False
+    return True
 
-    def __init__(self, cache_size: int = 8192) -> None:
-        self._cache_size = cache_size
+def process_stream(data_stream: list):
+    for item in data_stream:
+        try:
+            if not validate_payload(item):
+                raise ValidationError(f"invalid payload structure: {item}")
+            
+            execute_transaction(item)
+            
+        except ValidationError as e:
+            logging.error(f"validation failure: {e}")
+            continue
+        except Exception as e:
+            logging.critical(f"unexpected processing error: {e}")
 
-    @staticmethod
-    @lru_cache(maxsize=8192)
-    def double_sha256(data: bytes) -> bytes:
-        return hashlib.sha256(hashlib.sha256(data).digest()).digest()
-
-    def compute_merkle_root(self, leaf_hashes: Sequence[bytes]) -> bytes:
-        if not leaf_hashes:
-            return b""
-        current_level = list(leaf_hashes)
-        while len(current_level) > 1:
-            if len(current_level) % 2 != 0:
-                current_level.append(current_level[-1])
-            next_level = []
-            for i in range(0, len(current_level), 2):
-                combined = current_level[i] + current_level[i + 1]
-                next_level.append(self.double_sha256(combined))
-            current_level = next_level
-        return current_level[0]
-
-    def batch_double_sha256(self, payloads: Sequence[bytes]) -> List[bytes]:
-        return [self.double_sha256(p) for p in payloads]
+def execute_transaction(payload: dict):
+    addr = payload['address']
+    amt = payload['amount']
+    logging.info(f"processing {amt} to {addr}")
