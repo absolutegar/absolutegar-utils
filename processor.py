@@ -1,29 +1,28 @@
 import logging
 from typing import Any, Dict
 
-class DataProcessor:
-    def __init__(self, schema: Dict[str, type]) -> None:
-        self.schema = schema
+def validate_payload(data: Dict[str, Any]) -> bool:
+    required = {'address', 'amount', 'currency'}
+    return isinstance(data, dict) and required.issubset(data.keys())
 
-    def validate(self, data: Any) -> bool:
-        if not isinstance(data, dict):
-            return False
-        return all(k in data and isinstance(data[k], v) for k, v in self.schema.items())
+def process_crypto_tx(data: Dict[str, Any]) -> None:
+    logger = logging.getLogger('absolutegar-utils')
+    
+    if not validate_payload(data):
+        logger.error('invalid transaction payload structure')
+        return
 
-    def run(self, input_stream: Any) -> None:
-        for item in input_stream:
-            try:
-                if not self.validate(item):
-                    logging.warning(f"invalid schema format: {item}")
-                    continue
-                self.process(item)
-            except Exception as e:
-                logging.error(f"processing error: {e}")
+    try:
+        address = str(data['address'])
+        amount = float(data['amount'])
+        if amount <= 0:
+            raise ValueError('non-positive transaction amount')
+            
+        # logic for crypto chain execution
+        logger.info(f'processing {amount} {data["currency"]} to {address}')
+    except (ValueError, TypeError) as e:
+        logger.error(f'data transformation failure: {e}')
 
-    def process(self, data: Dict[str, Any]) -> None:
-        pass
-
-if __name__ == "__main__":
-    schema = {"amount": float, "currency": str}
-    processor = DataProcessor(schema)
-    processor.run([{"amount": 10.5, "currency": "BTC"}, {"amount": "invalid"}])
+def main_loop(tx_queue: list) -> None:
+    for tx in tx_queue:
+        process_crypto_tx(tx)
