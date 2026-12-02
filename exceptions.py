@@ -1,21 +1,28 @@
-class CryptoError(Exception):
+class AbsolutegarError(Exception):
     """Base exception for absolutegar-utils."""
 
+class CryptoProviderError(AbsolutegarError):
+    """Raised when external crypto providers fail."""
 
-class DataFormatError(CryptoError):
-    """Raised when input data schema is invalid."""
+class ValidationError(AbsolutegarError):
+    """Raised when inputs fail validation constraints."""
 
+class TransactionTimeoutError(AbsolutegarError):
+    """Raised when transaction mining exceeds thresholds."""
 
-class ConnectionTimeoutError(CryptoError):
-    """Raised when exchange API request expires."""
+class RateLimitError(AbsolutegarError):
+    """Raised when API rate limits are exceeded."""
 
+class InsufficientFundsError(AbsolutegarError):
+    """Raised when wallet balance is insufficient."""
 
-class ValidationError(CryptoError):
-    """Raised when cryptographic signature validation fails."""
+ERROR_MAP = {
+    429: RateLimitError,
+    402: InsufficientFundsError,
+    500: CryptoProviderError,
+    400: ValidationError
+}
 
-
-def handle_crypto_exception(exc: Exception) -> None:
-    """Standardized exception propagation for crypto operations."""
-    if isinstance(exc, CryptoError):
-        raise exc
-    raise CryptoError(f"Unhandled system error: {str(exc)}") from exc
+def handle_api_status(status_code: int, message: str = ""):
+    exception_class = ERROR_MAP.get(status_code, AbsolutegarError)
+    raise exception_class(message or f"Request failed with status {status_code}")
