@@ -1,34 +1,24 @@
-from typing import Final, Dict, List
+from typing import Final
 
 # Network identifiers
-MAINNET: Final[str] = "mainnet"
-TESTNET: Final[str] = "testnet"
+MAINNET_ID: Final[str] = 'mainnet'
+TESTNET_ID: Final[str] = 'testnet'
 
-# Supported precision configurations
-DEFAULT_PRECISION: Final[int] = 8
-MAX_DECIMAL_PLACES: Final[int] = 18
+# Default protocol settings
+DEFAULT_TIMEOUT: Final[int] = 30
+MAX_RETRIES: Final[int] = 3
+BLOCK_TIME_SEC: Final[int] = 12
 
-# Asset classification mappings
-ASSET_TYPES: Final[Dict[str, str]] = {
-    "BTC": "native",
-    "ETH": "native",
-    "ERC20": "token",
-    "BEP20": "token"
-}
+# Crypto assets
+ASSET_BTC: Final[str] = 'BTC'
+ASSET_ETH: Final[str] = 'ETH'
+ASSET_SOL: Final[str] = 'SOL'
 
-# Standardized API response status codes
-STATUS_SUCCESS: Final[int] = 200
-STATUS_BAD_REQUEST: Final[int] = 400
-STATUS_UNAUTHORIZED: Final[int] = 401
-STATUS_RATE_LIMIT: Final[int] = 429
+# Precision settings
+DEFAULT_DECIMALS: Final[int] = 8
+GAS_PRECISION: Final[int] = 18
 
-# Gas estimation parameters
-MIN_GAS_LIMIT: Final[int] = 21000
-DEFAULT_GAS_MULTIPLIER: Final[float] = 1.2
-
-# Supported network list
-SUPPORTED_NETWORKS: Final[List[str]] = [MAINNET, TESTNET]
-
-# Validation constraints
-MIN_ADDRESS_LENGTH: Final[int] = 26
-MAX_ADDRESS_LENGTH: Final[int] = 66
+# Error codes
+ERR_CONNECTION: Final[int] = 1001
+ERR_VALIDATION: Final[int] = 1002
+ERR_TIMEOUT: Final[int] = 1003
