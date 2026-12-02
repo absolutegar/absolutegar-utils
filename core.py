@@ -1,32 +1,51 @@
+import asyncio
+import functools
 import logging
+from typing import Any, Callable, Tuple, Type, Union
 
-class ValidationError(Exception):
-    pass
+logger = logging.getLogger(__name__)
 
-def validate_payload(data: dict) -> bool:
-    if not isinstance(data, dict):
-        return False
-    if 'address' not in data or not isinstance(data['address'], str):
-        return False
-    if 'amount' not in data or not isinstance(data['amount'], (int, float)):
-        return False
-    return True
 
-def process_stream(data_stream: list):
-    for item in data_stream:
-        try:
-            if not validate_payload(item):
-                raise ValidationError(f"invalid payload structure: {item}")
-            
-            execute_transaction(item)
-            
-        except ValidationError as e:
-            logging.error(f"validation failure: {e}")
-            continue
-        except Exception as e:
-            logging.critical(f"unexpected processing error: {e}")
+def retry_network_op(
+    max_retries: int = 3,
+    initial_delay: float = 1.0,
+    backoff_factor: float = 2.0,
+    allowed_exceptions: Union[Type[Exception], Tuple[Type[Exception], ...]] = Exception,
+) -> Callable:
+    def decorator(func: Callable) -> Callable:
+        @functools.wraps(func)
+        async def wrapper(*args: Any, **kwargs: Any) -> Any:
+            delay = initial_delay
+            for attempt in range(1, max_retries + 1):
+                try:
+                    return await func(*args, **kwargs)
+                except allowed_exceptions as exc:
+                    if attempt == max_retries:
+                        logger.error("Final retry attempt failed: %s", exc)
+                        raise
+                    logger.warning(
+                        "Attempt %d/%d failed: %s. Retrying in %.2fs",
+                        attempt,
+                        max_retries,
+                        exc,
+                        delay,
+                    )
+                    await asyncio.sleep(delay)
+                    delay *= backoff_factor
 
-def execute_transaction(payload: dict):
-    addr = payload['address']
-    amt = payload['amount']
-    logging.info(f"processing {amt} to {addr}")
+        return wrapper
+
+    return decorator
+
+
+class CoreClient:
+    def __init__(self, retries: int = 3, delay: float = 1.0) -> None:
+        self.retries = retries
+        self.delay = delay
+
+    async def call_with_retry(self, func: Callable, *args: Any, **kwargs: Any) -> Any:
+        @retry_network_op(max_retries=self.retries, initial_delay=self.delay)
+        async def _execute():
+            return await func(*args, **kwargs)
+
+        return await _execute()
