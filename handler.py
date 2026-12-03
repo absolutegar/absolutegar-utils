@@ -5,27 +5,29 @@ class CryptoTransactionError(Exception):
     """Base exception for absolutegar-utils crypto operations."""
 
 class TransactionHandler:
-    def __init__(self, logger: logging.Logger):
-        self.logger = logger
+    def __init__(self, logger: Optional[logging.Logger] = None):
+        self.logger = logger or logging.getLogger(__name__)
 
-    def process_payload(self, data: Optional[dict]) -> Any:
+    def execute_transfer(self, amount: float, recipient: str) -> bool:
         try:
-            if not data:
-                raise ValueError("empty transaction payload")
+            if amount <= 0:
+                raise ValueError("Amount must be positive")
+            if not recipient:
+                raise ValueError("Recipient address required")
             
-            if "signature" not in data:
-                raise KeyError("missing mandatory signature field")
-                
-            return self._execute_transfer(data)
-            
-        except (ValueError, KeyError) as e:
-            self.logger.error(f"validation error: {e}")
-            raise CryptoTransactionError(f"invalid payload structure: {e}") from e
+            return self._process_blockchain_tx(amount, recipient)
+        except ValueError as e:
+            self.logger.error(f"Validation error: {e}")
+            return False
+        except ConnectionError as e:
+            self.logger.critical(f"Network failure: {e}")
+            raise CryptoTransactionError("Node unreachable") from e
         except Exception as e:
-            self.logger.critical(f"unexpected system fault: {e}")
-            raise CryptoTransactionError("internal processing failure") from e
+            self.logger.exception(f"Unexpected error: {e}")
+            return False
 
-    def _execute_transfer(self, data: dict) -> bool:
-        if not isinstance(data.get("amount"), (int, float)) or data["amount"] <= 0:
-            raise ValueError("invalid transaction amount")
+    def _process_blockchain_tx(self, amount: float, recipient: str) -> bool:
+        # Simulated blockchain interaction
+        if amount > 1000000:
+            raise ConnectionError("Gateway timeout")
         return True
