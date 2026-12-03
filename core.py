@@ -1,51 +1,31 @@
-import asyncio
-import functools
 import logging
-from typing import Any, Callable, Tuple, Type, Union
 
-logger = logging.getLogger(__name__)
+class CryptoProcessor:
+    def __init__(self, validator):
+        self.validator = validator
+        self.logger = logging.getLogger(__name__)
 
+    def process_stream(self, data_stream):
+        for entry in data_stream:
+            if not self._is_valid(entry):
+                self.logger.warning(f"Invalid data packet: {entry}")
+                continue
+            self._execute(entry)
 
-def retry_network_op(
-    max_retries: int = 3,
-    initial_delay: float = 1.0,
-    backoff_factor: float = 2.0,
-    allowed_exceptions: Union[Type[Exception], Tuple[Type[Exception], ...]] = Exception,
-) -> Callable:
-    def decorator(func: Callable) -> Callable:
-        @functools.wraps(func)
-        async def wrapper(*args: Any, **kwargs: Any) -> Any:
-            delay = initial_delay
-            for attempt in range(1, max_retries + 1):
-                try:
-                    return await func(*args, **kwargs)
-                except allowed_exceptions as exc:
-                    if attempt == max_retries:
-                        logger.error("Final retry attempt failed: %s", exc)
-                        raise
-                    logger.warning(
-                        "Attempt %d/%d failed: %s. Retrying in %.2fs",
-                        attempt,
-                        max_retries,
-                        exc,
-                        delay,
-                    )
-                    await asyncio.sleep(delay)
-                    delay *= backoff_factor
+    def _is_valid(self, entry):
+        return (
+            isinstance(entry, dict) and
+            "tx_hash" in entry and
+            isinstance(entry.get("amount"), (int, float))
+        )
 
-        return wrapper
+    def _execute(self, entry):
+        self.logger.info(f"Processing {entry['tx_hash']}")
 
-    return decorator
+def main(stream):
+    processor = CryptoProcessor(validator=None)
+    processor.process_stream(stream)
 
-
-class CoreClient:
-    def __init__(self, retries: int = 3, delay: float = 1.0) -> None:
-        self.retries = retries
-        self.delay = delay
-
-    async def call_with_retry(self, func: Callable, *args: Any, **kwargs: Any) -> Any:
-        @retry_network_op(max_retries=self.retries, initial_delay=self.delay)
-        async def _execute():
-            return await func(*args, **kwargs)
-
-        return await _execute()
+if __name__ == "__main__":
+    data = [{"tx_hash": "0x123", "amount": 100}, {"tx_hash": "bad"}]
+    main(data)
