@@ -1,48 +1,50 @@
 # absolutegar-utils
 
-A collection of high-performance Python utilities designed for cryptocurrency market data analysis and automated execution. This library streamlines integration with exchange APIs while providing robust tools for local data processing and technical signal generation.
+`absolutegar-utils` is a high-performance Python toolkit designed for automated crypto-asset management and on-chain data analysis. It provides robust wrappers for interaction with major EVM-compatible chains and decentralized exchange protocols.
 
-## Features
+### Features
+*   **Gas-Optimized Transaction Engine:** Built-in logic for dynamic fee estimation and EIP-1559 transaction submission to minimize slippage and costs.
+*   **Multi-Chain Provider Manager:** Native support for managing multiple RPC endpoints with automatic failover and latency-based node selection.
+*   **On-Chain Data Fetchers:** Specialized utilities for batch-fetching token balances, event logs, and liquidity pool metrics using multicall patterns.
+*   **Secure Wallet Abstraction:** Simplified signing interfaces with support for encrypted local keystores and environment-based key management.
 
-*   **Async Exchange Adapters:** Unified asynchronous wrappers for major crypto exchanges, supporting REST and WebSocket streams with automatic rate-limit handling.
-*   **Vectorized Technical Indicators:** Optimized calculation of common trading indicators (RSI, Bollinger Bands, MACD) leveraging `pandas` and `numpy` for speed.
-*   **Portfolio Reconciliation:** Automated utilities to track multi-exchange balances and calculate unrealized PnL in real-time.
-*   **Signed Request Signing:** Secure, production-ready HMAC-SHA256 signature generators for private API endpoint authentication.
+### Installation
 
-## Installation
-
-Install the latest version directly via pip:
+Requires Python 3.9+. Install directly from PyPI:
 
 ```bash
 pip install absolutegar-utils
 ```
 
-For local development and testing:
+For development mode:
 
 ```bash
 git clone https://github.com/developer/absolutegar-utils.git
 cd absolutegar-utils
-pip install -r requirements.txt
+pip install -e .
 ```
 
-## Basic Usage
+### Basic Usage
 
-The following example demonstrates how to initialize a secure client and fetch the latest ticker price for a trading pair:
+Initialize the client to interact with your preferred chain and execute a balance check:
 
 ```python
-from absolutegar_utils.client import ExchangeClient
+from absolutegar import Client, Wallet
 
-# Initialize client with environment variables
-client = ExchangeClient(api_key='YOUR_KEY', api_secret='YOUR_SECRET')
+# Initialize with private key and provider URL
+wallet = Wallet(private_key="0x...")
+client = Client(rpc_url="https://rpc.ankr.com/eth", wallet=wallet)
 
-# Fetch real-time ticker data
-ticker = client.get_ticker("BTC/USDT")
+# Fetch ERC-20 token balance
+balance = client.get_token_balance(
+    token_address="0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", 
+    wallet_address=wallet.address
+)
 
-print(f"Current Price: {ticker['last_price']}")
+print(f"Current USDC Balance: {balance}")
 ```
 
-## License
-
+### License
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 Distributed under the MIT License. See `LICENSE` for more information.
