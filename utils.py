@@ -1,29 +1,31 @@
 import hashlib
 import hmac
-from typing import Dict, Optional
+from typing import Optional
 
-def generate_signature(api_secret: str, payload: str) -> str:
-    """Generates a HMAC-SHA256 signature for API requests."""
-    return hmac.new(
-        api_secret.encode('utf-8'),
-        payload.encode('utf-8'),
-        hashlib.sha256
-    ).hexdigest()
 
-def format_order_params(symbol: str, price: float, quantity: float) -> Dict[str, str]:
-    """Normalizes trade parameters for exchange compatibility."""
-    return {
-        "symbol": symbol.upper(),
-        "price": f"{price:.8f}",
-        "quantity": f"{quantity:.8f}"
-    }
+class CryptoUtils:
+    @staticmethod
+    def generate_signature(secret: str, message: str) -> str:
+        return hmac.new(
+            secret.encode(),
+            message.encode(),
+            hashlib.sha256
+        ).hexdigest()
 
-def validate_api_key(key: Optional[str]) -> bool:
-    """Validates API key existence and basic format constraints."""
-    if not key or len(key) < 32:
-        return False
-    return True
+    @staticmethod
+    def validate_address(address: str, prefix: str = '0x') -> bool:
+        if not address.startswith(prefix):
+            return False
+        return len(address) == 42 and all(c in '0123456789abcdefABCDEF' for c in address[2:])
 
-def calculate_fee(amount: float, rate: float = 0.001) -> float:
-    """Calculates platform transaction fees based on amount."""
-    return round(amount * rate, 8)
+    @staticmethod
+    def format_wei_to_eth(wei: int) -> float:
+        return float(wei) / 10**18
+
+
+def sanitize_input(data: str) -> str:
+    return data.strip().lower()
+
+
+def get_checksum(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
