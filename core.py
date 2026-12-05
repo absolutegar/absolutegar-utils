@@ -1,42 +1,39 @@
 import hashlib
+import hmac
 from functools import lru_cache
-from typing import List, Union
+from typing import Final
 
+CACHE_SIZE: Final[int] = 1024
 
-@lru_cache(maxsize=4096)
-def double_sha256(data: bytes) -> bytes:
-    return hashlib.sha256(hashlib.sha256(data).digest()).digest()
+class CryptoProcessor:
+    def __init__(self, secret: bytes) -> None:
+        self._secret = secret
 
+    @lru_cache(maxsize=CACHE_SIZE)
+    def compute_hmac(self, message: bytes) -> bytes:
+        return hmac.new(
+            self._secret,
+            msg=message,
+            digestmod=hashlib.sha256
+        ).digest()
 
-def fast_merkle_root(hashes: List[Union[bytes, str]]) -> bytes:
-    if not hashes:
-        raise ValueError("Cannot compute Merkle root of an empty list")
+    def batch_process(self, messages: list[bytes]) -> list[bytes]:
+        return [self.compute_hmac(m) for m in messages]
 
-    current_level = [
-        bytes.fromhex(h) if isinstance(h, str) else h for h in hashes
-    ]
+    def clear_cache(self) -> None:
+        self.compute_hmac.cache_clear()
 
-    while len(current_level) > 1:
-        if len(current_level) % 2 != 0:
-            current_level.append(current_level[-1])
+class HashBuffer:
+    __slots__ = ('buffer', 'size')
 
-        next_level = []
-        for i in range(0, len(current_level), 2):
-            combined = current_level[i] + current_level[i + 1]
-            next_level.append(double_sha256(combined))
+    def __init__(self, size: int = 4096) -> None:
+        self.buffer = bytearray(size)
+        self.size = size
 
-        current_level = next_level
+    def update(self, data: bytes) -> None:
+        if len(data) > self.size:
+            raise ValueError('data exceeds buffer capacity')
+        self.buffer[:len(data)] = data
 
-    return current_level[0]
-
-
-def batch_verify_hashes(
-    data_list: List[bytes], target_hashes: List[bytes]
-) -> List[bool]:
-    if len(data_list) != len(target_hashes):
-        raise ValueError("Input lists must have identical lengths")
-
-    return [
-        double_sha256(data) == target
-        for data, target in zip(data_list, target_hashes)
-    ]
+    def get_hash(self) -> str:
+        return hashlib.sha256(self.buffer).hexdigest()
