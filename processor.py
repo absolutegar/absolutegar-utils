@@ -1,28 +1,28 @@
-import logging
-from typing import Any, Dict
+from typing import Dict, List, Optional
+from decimal import Decimal
 
-def validate_payload(data: Dict[str, Any]) -> bool:
-    required = {'address', 'amount', 'currency'}
-    return isinstance(data, dict) and required.issubset(data.keys())
+class CryptoProcessor:
+    """Handles cryptographic data normalization and validation."""
 
-def process_crypto_tx(data: Dict[str, Any]) -> None:
-    logger = logging.getLogger('absolutegar-utils')
-    
-    if not validate_payload(data):
-        logger.error('invalid transaction payload structure')
-        return
+    def __init__(self, fee_rate: Decimal) -> None:
+        self.fee_rate: Decimal = fee_rate
 
-    try:
-        address = str(data['address'])
-        amount = float(data['amount'])
-        if amount <= 0:
-            raise ValueError('non-positive transaction amount')
-            
-        # logic for crypto chain execution
-        logger.info(f'processing {amount} {data["currency"]} to {address}')
-    except (ValueError, TypeError) as e:
-        logger.error(f'data transformation failure: {e}')
+    def calculate_net_amount(self, gross: Decimal) -> Decimal:
+        """Computes net amount after applying fee rate."""
+        return gross * (Decimal('1') - self.fee_rate)
 
-def main_loop(tx_queue: list) -> None:
-    for tx in tx_queue:
-        process_crypto_tx(tx)
+    def validate_payload(self, data: Dict[str, str]) -> bool:
+        """Ensures payload contains required keys."""
+        required: List[str] = ['tx_hash', 'asset', 'amount']
+        return all(key in data for key in required)
+
+    def process_batch(self, transactions: List[Dict[str, str]]) -> List[Optional[Decimal]]:
+        """Processes a list of transactions for net values."""
+        results: List[Optional[Decimal]] = []
+        for tx in transactions:
+            if self.validate_payload(tx):
+                amount = Decimal(tx['amount'])
+                results.append(self.calculate_net_amount(amount))
+            else:
+                results.append(None)
+        return results
