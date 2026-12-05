@@ -1,24 +1,36 @@
 from typing import Final
 
 # Network identifiers
-MAINNET_ID: Final[str] = 'mainnet'
-TESTNET_ID: Final[str] = 'testnet'
+MAINNET: Final[str] = 'mainnet'
+TESTNET: Final[str] = 'testnet'
 
-# Default protocol settings
-DEFAULT_TIMEOUT: Final[int] = 30
-MAX_RETRIES: Final[int] = 3
-BLOCK_TIME_SEC: Final[int] = 12
+# Decimal precision standards
+BTC_PRECISION: Final[int] = 8
+USDT_PRECISION: Final[int] = 6
 
-# Crypto assets
-ASSET_BTC: Final[str] = 'BTC'
-ASSET_ETH: Final[str] = 'ETH'
-ASSET_SOL: Final[str] = 'SOL'
+# Common protocol timeout thresholds in seconds
+DEFAULT_TIMEOUT: Final[float] = 30.0
+STRICT_TIMEOUT: Final[float] = 5.0
 
-# Precision settings
-DEFAULT_DECIMALS: Final[int] = 8
-GAS_PRECISION: Final[int] = 18
+# Standardized API response keys
+DATA_KEY: Final[str] = 'data'
+STATUS_KEY: Final[str] = 'status'
+ERROR_KEY: Final[str] = 'error'
 
-# Error codes
-ERR_CONNECTION: Final[int] = 1001
-ERR_VALIDATION: Final[int] = 1002
-ERR_TIMEOUT: Final[int] = 1003
+# Cryptographic algorithms
+ALGO_SHA256: Final[str] = 'sha256'
+ALGO_ECDSA: Final[str] = 'ecdsa'
+
+# HTTP status code references
+HTTP_OK: Final[int] = 200
+HTTP_BAD_REQUEST: Final[int] = 400
+HTTP_UNAUTHORIZED: Final[int] = 401
+HTTP_RATE_LIMITED: Final[int] = 429
+
+# Precision mapping for supported assets
+PRECISION_MAP: Final[dict[str, int]] = {
+    'BTC': BTC_PRECISION,
+    'USDT': USDT_PRECISION,
+    'ETH': 18,
+    'SOL': 9
+}
