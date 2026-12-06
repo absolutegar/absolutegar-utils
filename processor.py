@@ -1,53 +1,58 @@
-from decimal import Decimal
-from typing import Dict, List, Optional, Tuple
+import re
+from typing import Any, Dict, List
 
 
-class TradeProcessor:
-    """Processor for aggregating and normalizing cryptocurrency trade executions."""
+class TransactionValidationError(Exception):
+    pass
 
-    def __init__(self, fee_rate: Decimal = Decimal("0.001")) -> None:
-        self.fee_rate = fee_rate
 
-    def calculate_effective_price(
-        self, price: Decimal, quantity: Decimal, is_buy: bool
-    ) -> Decimal:
-        """Calculate total trade cost or yield inclusive of fee."""
-        gross_value = price * quantity
-        fee = gross_value * self.fee_rate
-        return gross_value + fee if is_buy else gross_value - fee
+class TransactionProcessor:
+    def __init__(self) -> None:
+        self._eth_address_regex = re.compile(r"^0x[a-fA-F0-9]{40}$")
+        self._supported_currencies = {"BTC", "ETH", "USDT", "SOL"}
 
-    def aggregate_volume_by_side(
-        self, trades: List[Dict[str, Decimal]]
-    ) -> Tuple[Decimal, Decimal]:
-        """Aggregate buy and sell volumes from trade history."""
-        buy_volume = Decimal("0")
-        sell_volume = Decimal("0")
+    def validate_payload(self, payload: Dict[str, Any]) -> None:
+        if not isinstance(payload, dict):
+            raise TransactionValidationError("Payload must be a dictionary")
 
-        for trade in trades:
-            price = trade["price"]
-            amount = trade["amount"]
-            if trade.get("is_buy", True):
-                buy_volume += self.calculate_effective_price(price, amount, True)
-            else:
-                sell_volume += self.calculate_effective_price(price, amount, False)
+        required_fields = {"tx_hash", "address", "amount", "currency"}
+        missing_fields = required_fields - payload.keys()
+        if missing_fields:
+            raise TransactionValidationError(
+                f"Missing required fields: {', '.join(sorted(missing_fields))}"
+            )
 
-        return buy_volume, sell_volume
+        if not isinstance(payload["tx_hash"], str) or not payload["tx_hash"]:
+            raise TransactionValidationError("Invalid transaction hash")
 
-    def compute_vwap(self, trades: List[Dict[str, Decimal]]) -> Optional[Decimal]:
-        """Compute Volume-Weighted Average Price for trade list."""
-        if not trades:
-            return None
+        address = payload["address"]
+        if not isinstance(address, str) or not self._eth_address_regex.match(address):
+            raise TransactionValidationError("Invalid EVM wallet address format")
 
-        total_volume = Decimal("0")
-        total_traded = Decimal("0")
+        amount = payload["amount"]
+        if not isinstance(amount, (int, float)) or amount <= 0:
+            raise TransactionValidationError("Amount must be a positive number")
 
-        for trade in trades:
-            price = trade["price"]
-            amount = trade["amount"]
-            total_volume += amount
-            total_traded += price * amount
+        currency = payload["currency"]
+        if currency not in self._supported_currencies:
+            raise TransactionValidationError(f"Unsupported currency: {currency}")
 
-        if total_volume == Decimal("0"):
-            return None
-
-        return total_traded / total_volume
+    def process_batch(self, raw_transactions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        processed = []
+        for tx in raw_transactions:
+            try:
+                self.validate_payload(tx)
+                processed.append({
+                    "hash": tx["tx_hash"],
+                    "recipient": tx["address"].lower(),
+                    "value": float(tx["amount"]),
+                    "token": tx["currency"],
+                    "status": "validated",
+                })
+            except TransactionValidationError as err:
+                processed.append({
+                    "hash": tx.get("tx_hash", "unknown") if isinstance(tx, dict) else "unknown",
+                    "status": "failed",
+                    "error": str(err),
+                })
+        return processed
