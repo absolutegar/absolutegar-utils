@@ -1,28 +1,21 @@
 import hashlib
-import hmac
-import time
-from typing import Dict, Any
+import secrets
+from typing import Union
 
-def generate_signature(api_secret: str, message: str) -> str:
-    return hmac.new(
-        api_secret.encode('utf-8'),
-        message.encode('utf-8'),
-        hashlib.sha256
-    ).hexdigest()
+def generate_nonce(length: int = 32) -> str:
+    return secrets.token_hex(length)
 
-def format_payload(params: Dict[str, Any]) -> str:
-    sorted_keys = sorted(params.keys())
-    return '&'.join(f'{k}={params[k]}' for k in sorted_keys)
+def sha256_hash(data: str) -> str:
+    return hashlib.sha256(data.encode('utf-8')).hexdigest()
 
-def get_timestamp() -> int:
-    return int(time.time() * 1000)
+def format_wei(value: Union[int, float]) -> str:
+    return f"{value / 10**18:.18f}"
 
-def validate_order_data(data: Dict[str, Any]) -> bool:
-    required_fields = ['symbol', 'side', 'type', 'quantity']
-    return all(field in data for field in required_fields)
+def validate_address(address: str) -> bool:
+    if not address.startswith('0x') or len(address) != 42:
+        return False
+    return all(c in '0123456789abcdefABCDEF' for c in address[2:])
 
-def sanitize_price(price: float, precision: int = 8) -> float:
-    return round(float(price), precision)
-
-def derive_account_id(public_key: str) -> str:
-    return hashlib.sha256(public_key.encode('utf-8')).hexdigest()[:16]
+def batch_process(items: list, chunk_size: int = 100):
+    for i in range(0, len(items), chunk_size):
+        yield items[i:i + chunk_size]
