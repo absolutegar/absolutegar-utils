@@ -1,29 +1,32 @@
 import json
-from pathlib import Path
+import os
 from typing import Any, Dict
 
-DEFAULT_CONFIG = {
-    "rpc_url": "https://mainnet.infura.io/v3/",
+DEFAULTS = {
+    "rpc_endpoint": "https://api.mainnet.absolutegar.io",
     "timeout": 30,
     "retries": 3,
-    "log_level": "INFO"
+    "debug": False
 }
 
-class ConfigLoader:
+def load_config(path: str = "config.json") -> Dict[str, Any]:
+    config = DEFAULTS.copy()
+    if os.path.exists(path):
+        try:
+            with open(path, "r") as f:
+                user_config = json.load(f)
+                config.update(user_config)
+        except (json.JSONDecodeError, IOError):
+            pass
+    return config
+
+class ConfigManager:
     def __init__(self, path: str = "config.json"):
-        self.path = Path(path)
+        self._config = load_config(path)
 
-    def load(self) -> Dict[str, Any]:
-        config = DEFAULT_CONFIG.copy()
-        if self.path.exists():
-            try:
-                with open(self.path, "r") as f:
-                    config.update(json.load(f))
-            except (json.JSONDecodeError, IOError):
-                pass
-        return config
+    def get(self, key: str, default: Any = None) -> Any:
+        return self._config.get(key, default)
 
-    @staticmethod
-    def save(data: Dict[str, Any], path: str = "config.json") -> None:
-        with open(path, "w") as f:
-            json.dump(data, f, indent=4)
+    @property
+    def all(self) -> Dict[str, Any]:
+        return self._config.copy()
