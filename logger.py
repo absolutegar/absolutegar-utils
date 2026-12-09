@@ -2,31 +2,27 @@ import logging
 import sys
 from typing import Optional
 
-def get_logger(name: str, level: int = logging.INFO) -> logging.Logger:
-    """Initialize and return a configured logger instance."""
-    logger: logging.Logger = logging.getLogger(name)
-    logger.setLevel(level)
-
-    if not logger.handlers:
-        handler: logging.StreamHandler = logging.StreamHandler(sys.stdout)
-        formatter: logging.Formatter = logging.Formatter(
-            "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-        )
-        handler.setFormatter(formatter)
-        logger.addHandler(handler)
-
-    return logger
-
 class CryptoLogger:
-    """Custom logger wrapper for crypto operations."""
-    def __init__(self, name: str, level: int = logging.INFO) -> None:
-        self.logger: logging.Logger = get_logger(name, level)
+    def __init__(self, name: str, level: int = logging.INFO):
+        self.logger = logging.getLogger(name)
+        self.logger.setLevel(level)
+        handler = logging.StreamHandler(sys.stdout)
+        formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+        handler.setFormatter(formatter)
+        if not self.logger.handlers:
+            self.logger.addHandler(handler)
 
-    def log_trade(self, message: str, level: int = logging.INFO) -> None:
-        """Log trading activities with specific formatting."""
-        self.logger.log(level, f"[TRADE] {message}")
+    def log_error(self, operation: str, error: Exception) -> None:
+        error_type = type(error).__name__
+        self.logger.error(f'Operation {operation} failed: {error_type} - {str(error)}')
 
-    def log_error(self, error: Exception, context: Optional[str] = None) -> None:
-        """Log exceptions with optional diagnostic context."""
-        msg: str = f"[ERROR] {context}: {str(error)}" if context else f"[ERROR] {str(error)}"
-        self.logger.error(msg)
+    def safe_execute(self, func, *args, **kwargs) -> Optional[any]:
+        try:
+            return func(*args, **kwargs)
+        except ConnectionError as e:
+            self.log_error('network_request', e)
+        except ValueError as e:
+            self.log_error('data_validation', e)
+        except Exception as e:
+            self.log_error('unexpected_runtime', e)
+        return None
