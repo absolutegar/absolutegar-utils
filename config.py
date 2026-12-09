@@ -1,25 +1,28 @@
-from typing import Dict, Any, Final
-from dataclasses import dataclass
+import json
+import os
+from typing import Any, Dict
 
-@dataclass(frozen=True)
-class CryptoConfig:
-    network: str
-    timeout: int
-    retries: int
-
-def get_default_config() -> CryptoConfig:
-    """Returns default configuration for absolute-gar crypto operations."""
-    return CryptoConfig(network="mainnet", timeout=30, retries=3)
-
-def validate_config(config: CryptoConfig) -> bool:
-    """Validates network settings and connection parameters."""
-    return all([
-        config.network in ["mainnet", "testnet"],
-        config.timeout > 0,
-        config.retries >= 0
-    ])
-
-API_ENDPOINTS: Final[Dict[str, str]] = {
-    "mainnet": "https://api.absolutegar.io/v1",
-    "testnet": "https://testnet.absolutegar.io/v1"
+DEFAULT_CONFIG = {
+    "rpc_url": "https://mainnet.infura.io/v3/",
+    "timeout": 30,
+    "retry_attempts": 3
 }
+
+class ConfigLoader:
+    def __init__(self, path: str = "config.json"):
+        self.path = path
+        self.data = self._load()
+
+    def _load(self) -> Dict[str, Any]:
+        if not os.path.exists(self.path):
+            return DEFAULT_CONFIG
+        
+        try:
+            with open(self.path, "r") as f:
+                user_config = json.load(f)
+            return {**DEFAULT_CONFIG, **user_config}
+        except (json.JSONDecodeError, IOError):
+            return DEFAULT_CONFIG
+
+    def get(self, key: str, default: Any = None) -> Any:
+        return self.data.get(key, default)
