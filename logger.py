@@ -1,31 +1,32 @@
 import logging
-from logging.handlers import RotatingFileHandler
-from pathlib import Path
+import sys
+from typing import Optional
 
-LOG_DIR = Path("logs")
-LOG_FILE = LOG_DIR / "absolutegar.log"
+def get_logger(name: str, level: int = logging.INFO) -> logging.Logger:
+    """Initialize and return a configured logger instance."""
+    logger: logging.Logger = logging.getLogger(name)
+    logger.setLevel(level)
 
-def setup_logger(name: str = "absolutegar") -> logging.Logger:
-    LOG_DIR.mkdir(exist_ok=True)
-    
-    logger = logging.getLogger(name)
-    logger.setLevel(logging.INFO)
-    
-    formatter = logging.Formatter(
-        "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-    )
-    
-    file_handler = RotatingFileHandler(
-        LOG_FILE,
-        maxBytes=10 * 1024 * 1024,
-        backupCount=5
-    )
-    file_handler.setFormatter(formatter)
-    
-    console_handler = logging.StreamHandler()
-    console_handler.setFormatter(formatter)
-    
-    logger.addHandler(file_handler)
-    logger.addHandler(console_handler)
-    
+    if not logger.handlers:
+        handler: logging.StreamHandler = logging.StreamHandler(sys.stdout)
+        formatter: logging.Formatter = logging.Formatter(
+            "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+        )
+        handler.setFormatter(formatter)
+        logger.addHandler(handler)
+
     return logger
+
+class CryptoLogger:
+    """Custom logger wrapper for crypto operations."""
+    def __init__(self, name: str, level: int = logging.INFO) -> None:
+        self.logger: logging.Logger = get_logger(name, level)
+
+    def log_trade(self, message: str, level: int = logging.INFO) -> None:
+        """Log trading activities with specific formatting."""
+        self.logger.log(level, f"[TRADE] {message}")
+
+    def log_error(self, error: Exception, context: Optional[str] = None) -> None:
+        """Log exceptions with optional diagnostic context."""
+        msg: str = f"[ERROR] {context}: {str(error)}" if context else f"[ERROR] {str(error)}"
+        self.logger.error(msg)
