@@ -1,47 +1,54 @@
-import functools
-import logging
-import random
+import hashlib
+import hmac
 import time
-from typing import Any, Callable, Tuple, Type
+from decimal import Decimal
+from typing import Dict, Union
 
-logger = logging.getLogger(__name__)
-
-
-def retry_on_failure(
-    retries: int = 3,
-    backoff_factor: float = 0.5,
-    exceptions: Tuple[Type[BaseException], ...] = (ConnectionError, TimeoutError),
-) -> Callable:
-    def decorator(func: Callable) -> Callable:
-        @functools.wraps(func)
-        def wrapper(*args: Any, **kwargs: Any) -> Any:
-            attempt = 0
-            delay = backoff_factor
-            while True:
-                try:
-                    return func(*args, **kwargs)
-                except exceptions as exc:
-                    attempt += 1
-                    if attempt >= retries:
-                        logger.error("Max retries exceeded for %s: %s", func.__name__, exc)
-                        raise
-                    jitter = random.uniform(0.05, 0.25)
-                    sleep_time = delay + jitter
-                    logger.warning("Retry %d/%d for %s after error: %s", attempt, retries, func.__name__, exc)
-                    time.sleep(sleep_time)
-                    delay *= 2
-        return wrapper
-    return decorator
+UNITS = {
+    "wei": Decimal("1"),
+    "gwei": Decimal("1000000000"),
+    "ether": Decimal("1000000000000000000"),
+}
 
 
-class RPCProcessor:
-    def __init__(self, retries: int = 3, backoff: float = 0.5):
-        self.retries = retries
-        self.backoff = backoff
+def to_wei(amount: Union[int, float, str], unit: str = "ether") -> int:
+    unit_value = UNITS.get(unit.lower())
+    if not unit_value:
+        raise ValueError(f"Unknown unit: {unit}")
+    return int(Decimal(str(amount)) * unit_value)
 
-    def process(self, payload: dict, send_func: Callable[[dict], Any]) -> Any:
-        @retry_on_failure(retries=self.retries, backoff_factor=self.backoff)
-        def _send() -> Any:
-            return send_func(payload)
 
-        return _send()
+def from_wei(amount: int, unit: str = "ether") -> Decimal:
+    unit_value = UNITS.get(unit.lower())
+    if not unit_value:
+        raise ValueError(f"Unknown unit: {unit}")
+    return Decimal(amount) / unit_value
+
+
+def to_satoshi(btc_amount: Union[float, str, Decimal]) -> int:
+    return int(Decimal(str(btc_amount)) * Decimal("100000000"))
+
+
+def generate_signature(secret: str, message: str) -> str:
+    return hmac.new(
+        secret.encode("utf-8"),
+        message.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def calculate_slippage(expected_price: float, actual_price: float) -> float:
+    if expected_price <= 0:
+        raise ValueError("Expected price must be positive")
+    return ((actual_price - expected_price) / expected_price) * 100.0
+
+
+def build_auth_headers(api_key: str, secret: str, payload: str = "") -> Dict[str, str]:
+    timestamp = str(int(time.time() * 1000))
+    message = f"{timestamp}{payload}"
+    signature = generate_signature(secret, message)
+    return {
+        "X-API-KEY": api_key,
+        "X-SIGNATURE": signature,
+        "X-TIMESTAMP": timestamp,
+    }
