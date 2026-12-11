@@ -1,21 +1,26 @@
 import hashlib
-import secrets
-from typing import Union
+import hmac
+import json
+from typing import Any, Dict
 
-def generate_nonce(length: int = 32) -> str:
-    return secrets.token_hex(length)
+def generate_signature(api_secret: str, payload: Dict[str, Any]) -> str:
+    message = json.dumps(payload, sort_keys=True, separators=(',', ':'))
+    return hmac.new(
+        api_secret.encode('utf-8'),
+        message.encode('utf-8'),
+        hashlib.sha256
+    ).hexdigest()
 
-def sha256_hash(data: str) -> str:
-    return hashlib.sha256(data.encode('utf-8')).hexdigest()
+def validate_order_data(data: Dict[str, Any]) -> bool:
+    required_fields = {'symbol', 'side', 'type', 'quantity'}
+    return required_fields.issubset(data.keys())
 
-def format_wei(value: Union[int, float]) -> str:
-    return f"{value / 10**18:.18f}"
+def format_price(amount: float, precision: int = 8) -> str:
+    return f"{amount:.{precision}f}".rstrip('0').rstrip('.')
 
-def validate_address(address: str) -> bool:
-    if not address.startswith('0x') or len(address) != 42:
-        return False
-    return all(c in '0123456789abcdefABCDEF' for c in address[2:])
-
-def batch_process(items: list, chunk_size: int = 100):
-    for i in range(0, len(items), chunk_size):
-        yield items[i:i + chunk_size]
+def parse_crypto_response(response_text: str) -> Dict[str, Any]:
+    try:
+        data = json.loads(response_text)
+        return data if isinstance(data, dict) else {}
+    except json.JSONDecodeError:
+        return {}
