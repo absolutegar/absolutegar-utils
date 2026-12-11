@@ -1,23 +1,18 @@
-import hashlib
-import hmac
-from decimal import Decimal
-from typing import Any, Dict
+import time
+import functools
+from typing import Callable, Any, Type
 
-def format_amount(value: float, precision: int = 8) -> Decimal:
-    return Decimal(str(value)).quantize(Decimal(f'1.{"0" * precision}'))
-
-def generate_signature(api_secret: str, payload: str) -> str:
-    return hmac.new(
-        api_secret.encode('utf-8'),
-        payload.encode('utf-8'),
-        hashlib.sha256
-    ).hexdigest()
-
-def sanitize_payload(data: Dict[str, Any]) -> Dict[str, Any]:
-    return {k: v for k, v in data.items() if v is not None}
-
-def to_wei(amount: float) -> int:
-    return int(amount * 10**18)
-
-def from_wei(amount: int) -> Decimal:
-    return Decimal(amount) / Decimal(10**18)
+def retry(exceptions: tuple[Type[Exception], ...], retries: int = 3, delay: float = 1.0) -> Callable:
+    def decorator(func: Callable) -> Callable:
+        @functools.wraps(func)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            last_exception = None
+            for attempt in range(retries):
+                try:
+                    return func(*args, **kwargs)
+                except exceptions as e:
+                    last_exception = e
+                    time.sleep(delay * (2 ** attempt))
+            raise last_exception
+        return wrapper
+    return decorator
