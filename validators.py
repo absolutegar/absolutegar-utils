@@ -1,41 +1,28 @@
-import re
-from typing import Any, Dict, Union
+from typing import Any, Optional
 
-
-class ValidationError(Exception):
+class CryptoValidationError(Exception):
     pass
 
-
-def validate_address(address: str, chain: str = "ETH") -> bool:
+def validate_address(address: Any) -> str:
     if not isinstance(address, str):
-        raise ValidationError("Address must be a string")
-    chain_upper = chain.upper()
-    if chain_upper == "ETH":
-        if not re.match(r"^0x[a-fA-F0-9]{40}$", address):
-            raise ValidationError(f"Invalid Ethereum address: {address}")
-    elif chain_upper == "BTC":
-        if not re.match(r"^(1|3|bc1)[a-zA-HJ-NP-Z0-9]{25,62}$", address):
-            raise ValidationError(f"Invalid Bitcoin address: {address}")
-    else:
-        raise ValidationError(f"Unsupported chain: {chain}")
-    return True
+        raise CryptoValidationError("address must be a string")
+    if len(address) < 26 or len(address) > 35:
+        raise CryptoValidationError("invalid address length")
+    if not address.isalnum():
+        raise CryptoValidationError("address contains illegal characters")
+    return address
 
+def validate_amount(amount: Any) -> float:
+    try:
+        val = float(amount)
+    except (ValueError, TypeError):
+        raise CryptoValidationError("amount must be a numeric value")
+    if val <= 0:
+        raise CryptoValidationError("amount must be positive")
+    return val
 
-def validate_amount(amount: Union[int, float]) -> bool:
-    if not isinstance(amount, (int, float)) or isinstance(amount, bool):
-        raise ValidationError("Amount must be numeric")
-    if amount <= 0:
-        raise ValidationError("Amount must be greater than zero")
-    return True
-
-
-def validate_tx_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
-    if not isinstance(payload, dict):
-        raise ValidationError("Payload must be a dictionary")
-    required_keys = {"address", "amount", "chain"}
-    missing = required_keys - payload.keys()
-    if missing:
-        raise ValidationError(f"Missing required keys: {', '.join(missing)}")
-    validate_address(payload["address"], payload.get("chain", "ETH"))
-    validate_amount(payload["amount"])
-    return payload
+def safe_get_asset(data: dict, key: str) -> Optional[str]:
+    try:
+        return str(data[key])
+    except (KeyError, TypeError):
+        return None
