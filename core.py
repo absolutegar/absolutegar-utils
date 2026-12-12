@@ -1,39 +1,28 @@
-import hashlib
-import hmac
-from functools import lru_cache
-from typing import Final
+from decimal import Decimal, ROUND_DOWN
+from typing import Union
 
-CACHE_SIZE: Final[int] = 1024
 
-class CryptoProcessor:
-    def __init__(self, secret: bytes) -> None:
-        self._secret = secret
+def to_satoshi(amount: Union[float, str, Decimal]) -> int:
+    dec_amount = Decimal(str(amount))
+    return int(dec_amount * Decimal("100000000"))
 
-    @lru_cache(maxsize=CACHE_SIZE)
-    def compute_hmac(self, message: bytes) -> bytes:
-        return hmac.new(
-            self._secret,
-            msg=message,
-            digestmod=hashlib.sha256
-        ).digest()
 
-    def batch_process(self, messages: list[bytes]) -> list[bytes]:
-        return [self.compute_hmac(m) for m in messages]
+def from_satoshi(sats: int) -> Decimal:
+    return Decimal(sats) / Decimal("100000000")
 
-    def clear_cache(self) -> None:
-        self.compute_hmac.cache_clear()
 
-class HashBuffer:
-    __slots__ = ('buffer', 'size')
+def format_crypto_amount(amount: Union[float, str, Decimal], decimals: int = 8) -> str:
+    fmt = Decimal(str(amount)).quantize(Decimal(10) ** -decimals, rounding=ROUND_DOWN)
+    formatted = f"{fmt:f}"
+    return formatted.rstrip("0").rstrip(".") if "." in formatted else formatted
 
-    def __init__(self, size: int = 4096) -> None:
-        self.buffer = bytearray(size)
-        self.size = size
 
-    def update(self, data: bytes) -> None:
-        if len(data) > self.size:
-            raise ValueError('data exceeds buffer capacity')
-        self.buffer[:len(data)] = data
+def calculate_slippage(expected_price: float, actual_price: float) -> float:
+    if expected_price <= 0:
+        raise ValueError("Expected price must be positive")
+    return abs(actual_price - expected_price) / expected_price * 100.0
 
-    def get_hash(self) -> str:
-        return hashlib.sha256(self.buffer).hexdigest()
+
+def normalize_hex_prefix(val: str) -> str:
+    cleaned = val.strip().lower()
+    return cleaned if cleaned.startswith("0x") else f"0x{cleaned}"
